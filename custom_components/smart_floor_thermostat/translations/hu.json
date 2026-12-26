@@ -46,6 +46,9 @@
       }
     }
   },
+  "error": {
+    "invalid_temp_range": "A minimum hőmérsékletnek kisebbnek kell lennie a maximum hőmérsékletnél!"
+  },
   "entity": {
     "climate": {
       "smart_floor_thermostat": {
