@@ -9,6 +9,7 @@ from homeassistant.components.climate import (
     ClimateEntityFeature,
     HVACAction,
     HVACMode,
+    PRESET_BOOST,
     PRESET_NONE,
 )
 from homeassistant.config_entries import ConfigEntry
@@ -75,7 +76,7 @@ async def async_setup_entry(
 
 
 class SmartFloorThermostat(ClimateEntity, RestoreEntity):
-    """Okos padlófűtés termosztát kedvező árszabású időszak és éjszakai overheating ablak kezeléssel."""
+    """Okos padlófűtés termosztát kedvező árszabású időszak, éjszakai ablak és Boost preset kezeléssel."""
 
     _attr_has_entity_name = True
     _attr_translation_key = "smart_floor_thermostat"
@@ -84,13 +85,18 @@ class SmartFloorThermostat(ClimateEntity, RestoreEntity):
     _attr_supported_features = (
         ClimateEntityFeature.TARGET_TEMPERATURE | ClimateEntityFeature.PRESET_MODE
     )
-    _attr_preset_modes = [PRESET_NONE, PRESET_OVERHEAT, PRESET_ECO_OVERHEAT]
+    _attr_preset_modes = [
+        PRESET_NONE,
+        PRESET_OVERHEAT,
+        PRESET_ECO_OVERHEAT,
+        PRESET_BOOST,
+    ]
 
     def __init__(self, hass: HomeAssistant, entry_id: str, cfg: dict[str, Any]) -> None:
         self.hass = hass
         self._entry_id = entry_id
         self._attr_unique_id = entry_id
-        self._attr_name = None  # Így a climate entitás neve maga az eszköznév lesz
+        self._attr_name = None
         self._attr_device_info = {
             "identifiers": {(DOMAIN, entry_id)},
             "name": cfg[CONF_NAME],
@@ -118,7 +124,6 @@ class SmartFloorThermostat(ClimateEntity, RestoreEntity):
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
 
-        # Korábbi állapot visszaállítása újraindítás után
         if (old_state := await self.async_get_last_state()) is not None:
             if old_state.state == HVACMode.OFF:
                 self._enabled = False
@@ -129,7 +134,6 @@ class SmartFloorThermostat(ClimateEntity, RestoreEntity):
             if (preset := old_state.attributes.get("preset_mode")) in self._attr_preset_modes:
                 self._preset_mode = preset
 
-        # Figyelt entitások feliratkozása
         entities_to_track = [self._sensor_entity_id, self._heater_entity_id]
         if self._cheap_power_entity_id:
             entities_to_track.append(self._cheap_power_entity_id)
@@ -139,13 +143,11 @@ class SmartFloorThermostat(ClimateEntity, RestoreEntity):
                 self.hass, entities_to_track, self._async_on_state_change
             )
         )
-        # Percenkénti ellenőrzés az éjszakai/hajnali időablak váltáshoz
         self._unsubs.append(
             async_track_time_interval(
                 self.hass, self._async_periodic_check, timedelta(minutes=1)
             )
         )
-        # Feliratkozás a UI-ról állítható number/time entitások változásaira
         self.hass.data[DOMAIN][self._entry_id]["callbacks"].append(
             self._async_periodic_check_now
         )
@@ -212,9 +214,13 @@ class SmartFloorThermostat(ClimateEntity, RestoreEntity):
 
     @property
     def _active_overheat(self) -> float:
+        shared = self.hass.data[DOMAIN][self._entry_id]
+        # Boost mód: tarifa- és időablak-független!
+        if self._preset_mode == PRESET_BOOST:
+            return float(shared["overheat_boost"])
+        # Minden más módnál csak kedvező árszabású időszakban fűtünk túl
         if not self._is_cheap_power:
             return 0.0
-        shared = self.hass.data[DOMAIN][self._entry_id]
         if self._preset_mode == PRESET_OVERHEAT:
             return float(shared["overheat_day"])
         if self._preset_mode == PRESET_ECO_OVERHEAT:

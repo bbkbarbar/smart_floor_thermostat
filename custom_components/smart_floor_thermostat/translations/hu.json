@@ -54,7 +54,8 @@
             "state": {
               "none": "Normál üzem",
               "overheat": "Túlfűtés",
-              "eco_overheat": "Csökkentett túlfűtés"
+              "eco_overheat": "Csökkentett túlfűtés",
+              "boost": "Boost (kézi túlfűtés)"
             }
           }
         }

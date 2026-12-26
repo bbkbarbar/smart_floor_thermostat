@@ -1,27 +1,35 @@
 from __future__ import annotations
 
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 
 from .const import (
     DOMAIN,
-    PLATFORMS,
+    CONF_NIGHT_END,
+    CONF_NIGHT_START,
+    CONF_OVERHEAT_BOOST,
     CONF_OVERHEAT_DAY,
     CONF_OVERHEAT_NIGHT,
-    CONF_NIGHT_START,
-    CONF_NIGHT_END,
+    DEFAULT_NIGHT_END,
+    DEFAULT_NIGHT_START,
+    DEFAULT_OVERHEAT_BOOST,
+    DEFAULT_OVERHEAT_DAY,
+    DEFAULT_OVERHEAT_NIGHT,
 )
+
+PLATFORMS: list[Platform] = [Platform.CLIMATE, Platform.NUMBER, Platform.TIME]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Integráció és közös runtime állapot beállítása."""
-    cfg = {**entry.data, **entry.options}
     hass.data.setdefault(DOMAIN, {})
+    cfg = {**entry.data, **entry.options}
     hass.data[DOMAIN][entry.entry_id] = {
-        "overheat_day": float(cfg[CONF_OVERHEAT_DAY]),
-        "overheat_night": float(cfg[CONF_OVERHEAT_NIGHT]),
-        "night_start": cfg[CONF_NIGHT_START],
-        "night_end": cfg[CONF_NIGHT_END],
+        "overheat_day": float(cfg.get(CONF_OVERHEAT_DAY, DEFAULT_OVERHEAT_DAY)),
+        "overheat_night": float(cfg.get(CONF_OVERHEAT_NIGHT, DEFAULT_OVERHEAT_NIGHT)),
+        "overheat_boost": float(cfg.get(CONF_OVERHEAT_BOOST, DEFAULT_OVERHEAT_BOOST)),
+        "night_start": cfg.get(CONF_NIGHT_START, DEFAULT_NIGHT_START),
+        "night_end": cfg.get(CONF_NIGHT_END, DEFAULT_NIGHT_END),
         "callbacks": [],
     }
 
