@@ -71,11 +71,11 @@ async def async_setup_entry(
 
 
 class SmartFloorThermostat(ClimateEntity, RestoreEntity):
-    """Okos padlófűtés termosztát olcsó áram és éjszakai overheating ablak kezeléssel."""
+    """Okos padlófűtés termosztát kedvező árszabású időszak és éjszakai overheating ablak kezeléssel."""
 
     _attr_has_entity_name = True
     _attr_temperature_unit = UnitOfTemperature.CELSIUS
-    _attr_hvac_modes = [HVACMode.HEAT, HVACMode.OFF]
+    _attr_hvac_modes = [HVACMode.AUTO, HVACMode.HEAT, HVACMode.OFF]
     _attr_supported_features = ClimateEntityFeature.TARGET_TEMPERATURE
 
     def __init__(self, hass: HomeAssistant, entry_id: str, cfg: dict[str, Any]) -> None:
@@ -102,7 +102,7 @@ class SmartFloorThermostat(ClimateEntity, RestoreEntity):
 
         self._cur_temp: float | None = None
         self._target_temp: float = 22.0
-        self._hvac_mode: HVACMode = HVACMode.HEAT
+        self._enabled: bool = True
         self._last_switch_time: datetime | None = None
         self._unsubs: list[Any] = []
 
@@ -111,8 +111,10 @@ class SmartFloorThermostat(ClimateEntity, RestoreEntity):
 
         # Korábbi állapot visszaállítása újraindítás után
         if (old_state := await self.async_get_last_state()) is not None:
-            if old_state.state in self._attr_hvac_modes:
-                self._hvac_mode = HVACMode(old_state.state)
+            if old_state.state == HVACMode.OFF:
+                self._enabled = False
+            elif old_state.state in (HVACMode.HEAT, HVACMode.AUTO):
+                self._enabled = True
             if (temp := old_state.attributes.get(ATTR_TEMPERATURE)) is not None:
                 self._target_temp = float(temp)
 
@@ -166,11 +168,13 @@ class SmartFloorThermostat(ClimateEntity, RestoreEntity):
 
     @property
     def hvac_mode(self) -> HVACMode:
-        return self._hvac_mode
+        if not self._enabled:
+            return HVACMode.OFF
+        return HVACMode.HEAT if self._is_device_active else HVACMode.AUTO
 
     @property
     def hvac_action(self) -> HVACAction:
-        if self._hvac_mode == HVACMode.OFF:
+        if not self._enabled:
             return HVACAction.OFF
         return HVACAction.HEATING if self._is_device_active else HVACAction.IDLE
 
@@ -187,97 +191,4 @@ class SmartFloorThermostat(ClimateEntity, RestoreEntity):
     @property
     def _is_night_window(self) -> bool:
         shared = self.hass.data[DOMAIN][self._entry_id]
-        night_start = _parse_time(shared["night_start"])
-        night_end = _parse_time(shared["night_end"])
-        return _is_time_in_window(dt_util.now().time(), night_start, night_end)
-
-    @property
-    def _active_overheat(self) -> float:
-        if not self._is_cheap_power:
-            return 0.0
-        shared = self.hass.data[DOMAIN][self._entry_id]
-        if self._is_night_window:
-            return float(shared["overheat_night"])
-        return float(shared["overheat_day"])
-
-    @property
-    def _effective_target(self) -> float:
-        return round(self._target_temp + self._active_overheat, 2)
-
-    @property
-    def extra_state_attributes(self) -> dict[str, Any]:
-        return {
-            "effective_target": self._effective_target,
-            "active_overheat": self._active_overheat,
-            "cheap_power_active": self._is_cheap_power,
-            "night_window_active": self._is_night_window,
-        }
-
-    async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
-        self._hvac_mode = hvac_mode
-        await self._async_control_heating(force=True)
-        self.async_write_ha_state()
-
-    async def async_set_temperature(self, **kwargs: Any) -> None:
-        if (temp := kwargs.get(ATTR_TEMPERATURE)) is None:
-            return
-        self._target_temp = float(temp)
-        await self._async_control_heating(force=True)
-        self.async_write_ha_state()
-
-    def _read_current_temp(self) -> None:
-        state = self.hass.states.get(self._sensor_entity_id)
-        if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
-            return
-        try:
-            self._cur_temp = float(state.state)
-        except ValueError:
-            _LOGGER.warning("Érvénytelen hőmérséklet érték: %s", state.state)
-
-    @callback
-    def _async_on_state_change(self, event) -> None:
-        self._read_current_temp()
-        self.hass.async_create_task(self._async_control_heating())
-        self.async_write_ha_state()
-
-    @callback
-    def _async_periodic_check(self, now) -> None:
-        self.hass.async_create_task(self._async_control_heating())
-        self.async_write_ha_state()
-
-    @callback
-    def _async_periodic_check_now(self) -> None:
-        self.hass.async_create_task(self._async_control_heating(force=True))
-        self.async_write_ha_state()
-
-    async def _async_control_heating(self, force: bool = False) -> None:
-        if self._hvac_mode == HVACMode.OFF:
-            if self._is_device_active:
-                await self._async_set_heater(False)
-            return
-
-        if self._cur_temp is None:
-            return
-
-        if not force and self._last_switch_time is not None:
-            if dt_util.utcnow() - self._last_switch_time < self._min_cycle_duration:
-                return
-
-        eff_target = self._effective_target
-        too_cold = self._cur_temp <= eff_target - self._cold_tolerance
-        too_hot = self._cur_temp >= eff_target + self._hot_tolerance
-
-        if self._is_device_active and too_hot:
-            await self._async_set_heater(False)
-        elif not self._is_device_active and too_cold:
-            await self._async_set_heater(True)
-
-    async def _async_set_heater(self, turn_on: bool) -> None:
-        service = SERVICE_TURN_ON if turn_on else SERVICE_TURN_OFF
-        await self.hass.services.async_call(
-            "homeassistant",
-            service,
-            {ATTR_ENTITY_ID: self._heater_entity_id},
-            blocking=False,
-        )
-        self._last_switch_time = dt_util.utcnow()
+        night_start = _parse_time(shared["night
