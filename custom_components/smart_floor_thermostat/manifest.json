@@ -1,0 +1,9 @@
+{
+  "domain": "smart_floor_thermostat",
+  "name": "Smart Floor Thermostat",
+  "codeowners": ["@bbkbarbar"],
+  "config_flow": true,
+  "documentation": "https://github.com/bbkbarbar/smart_floor_thermostat",
+  "iot_class": "local_polling",
+  "version": "1.0.0"
+}

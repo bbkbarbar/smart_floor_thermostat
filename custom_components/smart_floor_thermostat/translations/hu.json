@@ -1,0 +1,49 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Okos padlófűtés termosztát",
+        "description": "Add meg a vezérléshez használt entitásokat és a túlfűtési (overheating) paramétereket.",
+        "data": {
+          "name": "Termosztát neve",
+          "target_sensor": "Hőmérséklet-szenzor",
+          "heater": "Kazán kapcsoló (switch)",
+          "cheap_power_sensor": "Olcsó áram jelző (binary_sensor)",
+          "overheat_day": "Nappali / hajnali overheating (°C)",
+          "overheat_night": "Éjszakai csökkentett overheating (°C)",
+          "night_start": "Éjszakai ablak kezdete",
+          "night_end": "Éjszakai ablak vége (visszaállítás)",
+          "cold_tolerance": "Bekapcsolási hiszterézis / cold_tolerance (°C)",
+          "hot_tolerance": "Kikapcsolási hiszterézis / hot_tolerance (°C)",
+          "min_cycle_duration": "Minimális kapcsolási időköz (másodperc)",
+          "min_temp": "Minimum célhőmérséklet (°C)",
+          "max_temp": "Maximum célhőmérséklet (°C)",
+          "target_temp_step": "Hőmérséklet lépésköz (°C)"
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Beállítások módosítása",
+        "data": {
+          "name": "Termosztát neve",
+          "target_sensor": "Hőmérséklet-szenzor",
+          "heater": "Kazán kapcsoló (switch)",
+          "cheap_power_sensor": "Olcsó áram jelző (binary_sensor)",
+          "overheat_day": "Nappali / hajnali overheating (°C)",
+          "overheat_night": "Éjszakai csökkentett overheating (°C)",
+          "night_start": "Éjszakai ablak kezdete",
+          "night_end": "Éjszakai ablak vége (visszaállítás)",
+          "cold_tolerance": "Bekapcsolási hiszterézis / cold_tolerance (°C)",
+          "hot_tolerance": "Kikapcsolási hiszterézis / hot_tolerance (°C)",
+          "min_cycle_duration": "Minimális kapcsolási időköz (másodperc)",
+          "min_temp": "Minimum célhőmérséklet (°C)",
+          "max_temp": "Maximum célhőmérséklet (°C)",
+          "target_temp_step": "Hőmérséklet lépésköz (°C)"
+        }
+      }
+    }
+  }
+}
