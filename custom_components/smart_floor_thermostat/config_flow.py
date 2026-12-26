@@ -45,7 +45,7 @@ def _build_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
                 selector.EntitySelectorConfig(domain="sensor")
             ),
             vol.Required(CONF_HEATER, default=d.get(CONF_HEATER)): selector.EntitySelector(
-                selector.EntitySelectorConfig(domain="switch")
+                selector.EntitySelectorConfig(domain=["switch", "input_boolean"])
             ),
             vol.Optional(
                 CONF_CHEAP_POWER_SENSOR, default=d.get(CONF_CHEAP_POWER_SENSOR)
