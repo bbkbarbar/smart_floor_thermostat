@@ -7,8 +7,8 @@
         "data": {
           "name": "Termosztát neve",
           "target_sensor": "Hőmérséklet-szenzor",
-          "heater": "Kazán kapcsoló (switch)",
-          "cheap_power_sensor": "Olcsó áram jelző (binary_sensor)",
+          "heater": "Kazán kapcsoló (switch / input_boolean)",
+          "cheap_power_sensor": "Kedvező árszabású időszak jelző (binary_sensor)",
           "overheat_day": "Nappali / hajnali overheating (°C)",
           "overheat_night": "Éjszakai csökkentett overheating (°C)",
           "night_start": "Éjszakai ablak kezdete",
@@ -30,8 +30,8 @@
         "data": {
           "name": "Termosztát neve",
           "target_sensor": "Hőmérséklet-szenzor",
-          "heater": "Kazán kapcsoló (switch)",
-          "cheap_power_sensor": "Olcsó áram jelző (binary_sensor)",
+          "heater": "Kazán kapcsoló (switch / input_boolean)",
+          "cheap_power_sensor": "Kedvező árszabású időszak jelző (binary_sensor)",
           "overheat_day": "Nappali / hajnali overheating (°C)",
           "overheat_night": "Éjszakai csökkentett overheating (°C)",
           "night_start": "Éjszakai ablak kezdete",
@@ -42,6 +42,21 @@
           "min_temp": "Minimum célhőmérséklet (°C)",
           "max_temp": "Maximum célhőmérséklet (°C)",
           "target_temp_step": "Hőmérséklet lépésköz (°C)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "climate": {
+      "smart_floor_thermostat": {
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "none": "Normál üzem",
+              "overheat": "Túlfűtés",
+              "eco_overheat": "Csökkentett túlfűtés"
+            }
+          }
         }
       }
     }

@@ -9,6 +9,7 @@ from homeassistant.components.climate import (
     ClimateEntityFeature,
     HVACAction,
     HVACMode,
+    PRESET_NONE,
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
@@ -46,6 +47,9 @@ from .const import (
 
 _LOGGER = logging.getLogger(__name__)
 
+PRESET_OVERHEAT = "overheat"
+PRESET_ECO_OVERHEAT = "eco_overheat"
+
 
 def _parse_time(value: str | time) -> time:
     if isinstance(value, time):
@@ -74,9 +78,13 @@ class SmartFloorThermostat(ClimateEntity, RestoreEntity):
     """Okos padlófűtés termosztát kedvező árszabású időszak és éjszakai overheating ablak kezeléssel."""
 
     _attr_has_entity_name = True
+    _attr_translation_key = "smart_floor_thermostat"
     _attr_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_hvac_modes = [HVACMode.AUTO, HVACMode.HEAT, HVACMode.OFF]
-    _attr_supported_features = ClimateEntityFeature.TARGET_TEMPERATURE
+    _attr_supported_features = (
+        ClimateEntityFeature.TARGET_TEMPERATURE | ClimateEntityFeature.PRESET_MODE
+    )
+    _attr_preset_modes = [PRESET_NONE, PRESET_OVERHEAT, PRESET_ECO_OVERHEAT]
 
     def __init__(self, hass: HomeAssistant, entry_id: str, cfg: dict[str, Any]) -> None:
         self.hass = hass
@@ -103,6 +111,7 @@ class SmartFloorThermostat(ClimateEntity, RestoreEntity):
         self._cur_temp: float | None = None
         self._target_temp: float = 22.0
         self._enabled: bool = True
+        self._preset_mode: str = PRESET_NONE
         self._last_switch_time: datetime | None = None
         self._unsubs: list[Any] = []
 
@@ -117,6 +126,8 @@ class SmartFloorThermostat(ClimateEntity, RestoreEntity):
                 self._enabled = True
             if (temp := old_state.attributes.get(ATTR_TEMPERATURE)) is not None:
                 self._target_temp = float(temp)
+            if (preset := old_state.attributes.get("preset_mode")) in self._attr_preset_modes:
+                self._preset_mode = preset
 
         # Figyelt entitások feliratkozása
         entities_to_track = [self._sensor_entity_id, self._heater_entity_id]
@@ -179,6 +190,10 @@ class SmartFloorThermostat(ClimateEntity, RestoreEntity):
         return HVACAction.HEATING if self._is_device_active else HVACAction.IDLE
 
     @property
+    def preset_mode(self) -> str:
+        return self._preset_mode
+
+    @property
     def _is_device_active(self) -> bool:
         return self.hass.states.is_state(self._heater_entity_id, STATE_ON)
 
@@ -200,6 +215,10 @@ class SmartFloorThermostat(ClimateEntity, RestoreEntity):
         if not self._is_cheap_power:
             return 0.0
         shared = self.hass.data[DOMAIN][self._entry_id]
+        if self._preset_mode == PRESET_OVERHEAT:
+            return float(shared["overheat_day"])
+        if self._preset_mode == PRESET_ECO_OVERHEAT:
+            return float(shared["overheat_night"])
         if self._is_night_window:
             return float(shared["overheat_night"])
         return float(shared["overheat_day"])
@@ -229,6 +248,13 @@ class SmartFloorThermostat(ClimateEntity, RestoreEntity):
         if (temp := kwargs.get(ATTR_TEMPERATURE)) is None:
             return
         self._target_temp = float(temp)
+        await self._async_control_heating(force=True)
+        self.async_write_ha_state()
+
+    async def async_set_preset_mode(self, preset_mode: str) -> None:
+        if preset_mode not in self._attr_preset_modes:
+            return
+        self._preset_mode = preset_mode
         await self._async_control_heating(force=True)
         self.async_write_ha_state()
 
